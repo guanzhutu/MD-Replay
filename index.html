@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD 回放投稿</title>
+<style>
+  :root {
+    --bg: #f4f5f8; --card: #ffffff; --text: #1d2030; --muted: #667085;
+    --line: #dfe2ea; --accent: #4f46e5; --accent-soft: #eef0ff;
+    --ok: #14804a; --ok-soft: #e7f6ee; --warn: #b45309; --warn-soft: #fff6e5;
+    --err: #c2262e; --err-soft: #fdecec; --radius: 14px;
+    --shadow: rgba(49, 46, 129, .12); --ring: rgba(79, 70, 229, .18);
+    --glow1: rgba(99, 102, 241, .18); --glow2: rgba(14, 165, 233, .14); --glow3: rgba(168, 85, 247, .12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12141c; --card: #1c1f2b; --text: #e8eaf2; --muted: #9aa1b5;
+      --line: #2e3242; --accent: #8b85ff; --accent-soft: #262a45;
+      --ok: #4ade80; --ok-soft: #173325; --warn: #fbbf24; --warn-soft: #3a2d12;
+      --err: #f87171; --err-soft: #3b1a1d;
+      --shadow: rgba(0, 0, 0, .35); --ring: rgba(139, 133, 255, .25);
+      --glow1: rgba(99, 102, 241, .22); --glow2: rgba(14, 165, 233, .12); --glow3: rgba(168, 85, 247, .14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text); min-height: 100vh;
+    background:
+      radial-gradient(700px 420px at 0% 0%, var(--glow1), transparent 70%),
+      radial-gradient(600px 380px at 100% 30%, var(--glow2), transparent 70%),
+      radial-gradient(700px 420px at 30% 100%, var(--glow3), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 10px var(--shadow);
+  }
+  details summary { cursor: pointer; font-weight: 600; }
+  details ol { margin: 10px 0 0; padding-left: 1.3em; color: var(--muted); font-size: .94rem; }
+  label.field { display: block; font-weight: 600; margin: 14px 0 6px; }
+  label.field:first-child { margin-top: 0; }
+  .req { color: var(--err); margin-left: 2px; }
+  .hint { color: var(--muted); font-size: .86rem; font-weight: 400; }
+  input[type=text], input[type=url], textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); font: inherit;
+  }
+  textarea { min-height: 72px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .methods { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 480px) { .methods { grid-template-columns: 1fr; } }
+  .method {
+    border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer;
+    display: flex; align-items: center; gap: 12px; background: var(--card);
+    transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .method:hover { transform: translateY(-1px); box-shadow: 0 6px 18px var(--shadow); }
+  .method input { display: none; }
+  .method .mt { min-width: 0; }
+  .method b { display: block; line-height: 1.35; }
+  .method small { display: block; color: var(--muted); font-size: .86rem; margin-top: 2px; }
+  .method:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--ring); }
+  .mi { position: relative; flex: 0 0 68px; width: 68px; height: 68px; }
+  .mi img {
+    width: 68px; height: 68px; border-radius: 6px; object-fit: cover; display: block;
+    box-shadow: 0 3px 10px var(--shadow); border: 2px solid var(--card);
+  }
+  .mi .badge {
+    position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center; color: #fff; border: 2px solid var(--card);
+  }
+  .mi svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .mi svg .fill { fill: currentColor; stroke: none; }
+  .method:has(input:checked) .mi img { border-color: var(--accent); }
+  .mi-steam { background: linear-gradient(135deg, #3b82f6, #1e3a8a); }
+  .mi-mobile { background: linear-gradient(135deg, #10b981, #047857); }
+  .mi-video { background: linear-gradient(135deg, #f97316, #c2410c); }
+  .mi-other { background: linear-gradient(135deg, #a855f7, #6d28d9); }
+
+  /* ---------- header banner ---------- */
+  .hero {
+    position: relative; overflow: hidden; border-radius: 18px; margin-bottom: 18px;
+    min-height: 170px; padding: 22px; color: #fff;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    background-color: #1e1b4b; background-size: cover; background-position: 45% 35%;
+    box-shadow: 0 10px 30px var(--shadow);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(15, 12, 50, .88) 0%, rgba(15, 12, 50, .55) 45%, rgba(15, 12, 50, .05) 80%),
+      linear-gradient(0deg, rgba(15, 12, 50, .55) 0%, transparent 55%);
+  }
+  .hero > * { position: relative; }
+  .hero .pill { align-self: flex-start; }
+  .hero h1 { font-size: 1.9rem; margin: 0; letter-spacing: .03em; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+  .hero .pill {
+    position: relative; display: inline-block; margin-bottom: 10px; padding: 2px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.18); font-size: .8rem; letter-spacing: .08em;
+  }
+  @media (max-width: 480px) {
+    .hero { min-height: 140px; padding: 18px; background-position: 60% 35%; }
+    .hero h1 { font-size: 1.6rem; }
+  }
+  .card-title { display: flex; align-items: center; gap: 8px; }
+  .card-title svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+  .done-icon { width: 72px; height: 72px; margin: 0 auto 6px; display: block; }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .toggle button {
+    border: 0; background: transparent; color: var(--muted); padding: 6px 14px; font: inherit; font-size: .9rem; cursor: pointer;
+  }
+  .toggle button.on { background: var(--accent); color: #fff; }
+  .msg { font-size: .86rem; margin-top: 6px; padding: 6px 10px; border-radius: 6px; }
+  .msg.ok { color: var(--ok); background: var(--ok-soft); }
+  .msg.warn { color: var(--warn); background: var(--warn-soft); }
+  .msg.err { color: var(--err); background: var(--err-soft); }
+  .msg:empty { display: none; }
+  .drop {
+    display: flex; align-items: center; gap: 12px; border: 1.5px dashed var(--line); border-radius: 10px;
+    padding: 12px; cursor: pointer; color: var(--muted); font-size: .92rem;
+  }
+  .drop:hover { border-color: var(--accent); }
+  .drop input { display: none; }
+  .drop img { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 999px;
+    padding: 3px 10px; font: inherit; font-size: .86rem; cursor: pointer;
+  }
+  .chip.on { background: var(--accent); color: #fff; }
+  .video { border-left: 4px solid var(--accent); }
+  .video-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .video-head h3 { margin: 0; font-size: 1.05rem; }
+  .linkbtn { border: 0; background: none; color: var(--err); font: inherit; font-size: .9rem; cursor: pointer; }
+  .tzHint { margin-top: 4px; }
+  .dt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .dt input[type=date] {
+    flex: 1 1 160px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); font: inherit; color-scheme: light dark;
+  }
+  .tsel { display: flex; align-items: center; gap: 4px; }
+  .tsel select {
+    padding: 9px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+    color: var(--text); font: inherit; min-width: 64px;
+  }
+  .dt input:focus, .tsel select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .counter { float: right; font-weight: 400; font-size: .84rem; color: var(--muted); }
+  .counter.warn { color: var(--warn); } .counter.err { color: var(--err); }
+  .btn {
+    display: block; width: 100%; padding: 12px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn.ghost { border: 1.5px dashed var(--accent); background: transparent; color: var(--accent); margin-bottom: 16px; }
+  .btn.primary { border: 0; background: var(--accent); color: #fff; font-size: 1.05rem; }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .hidden { display: none !important; }
+  .done { text-align: center; padding: 40px 18px; }
+  .done .big { font-size: 2.2rem; font-weight: 700; letter-spacing: .05em; color: var(--accent); margin: 8px 0; }
+  .preview-banner { background: var(--warn-soft); color: var(--warn); padding: 8px 12px; border-radius: 8px; font-size: .88rem; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="previewBanner" class="preview-banner hidden">本機預覽模式：資料不會真的送出，截圖辨識是模擬結果。</div>
+
+  <div id="formView">
+    <header class="hero" data-bg="HERO">
+      <span class="pill">MASTER DUEL 投稿</span>
+      <h1>MD 回放投稿</h1>
+    </header>
+
+    <div class="card">
+      <details>
+        <summary><span class="card-title" style="display:inline-flex"><svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 11h6M9 15h4"/></svg>投稿注意事項</span></summary>
+        <ol>
+          <li>影片排程會視情況更改，無法保證發布時間，會盡可能按投稿順序發布。</li>
+          <li>投稿的影片會盡可能都發布，但會經過簡單篩選（不要意義不明或過於簡短即可）。</li>
+          <li>影片會經過適當剪輯，有剪輯建議可以在補充資料說明。</li>
+          <li>有自行提供「標題」和「封面」者佳，拜託大家幫幫忙了！</li>
+          <li>有其他疑問可以在最新發布的影片下方留言，附上投稿編號會更快找到。</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="card">
+      <label class="field" for="submitter">投稿人<span class="req">*</span>
+        <span class="hint">（想顯示在資訊欄的名稱）</span></label>
+      <input type="text" id="submitter" maxlength="60" autocomplete="nickname">
+
+      <label class="field">投稿方式<span class="req">*</span></label>
+      <div class="methods">
+        <label class="method"><input type="radio" name="method" value="steam">
+          <span class="mi" aria-hidden="true"><img data-img="STEAM" alt="">
+            <span class="badge mi-steam"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span></span>
+          <span class="mt"><b>MD ID＋回放時間（Steam）</b><small>使用 Steam 的玩家推薦</small></span></label>
+        <label class="method"><input type="radio" name="method" value="mobile">
+          <span class="mi" aria-hidden="true"><img data-img="MOBILE" alt="">
+            <span class="badge mi-mobile"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span></span>
+          <span class="mt"><b>MD ID＋回放時間（手機）</b><small>可以直接上傳手機截圖</small></span></label>
+        <label class="method"><input type="radio" name="method" value="video">
+          <span class="mi" aria-hidden="true"><img data-img="VIDEO" alt="">
+            <span class="badge mi-video"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.3v5.4l4.6-2.7z" class="fill"/></svg></span></span>
+          <span class="mt"><b>提供影片連結</b><small>MD 沒有暫存錄像時</small></span></label>
+        <label class="method"><input type="radio" name="method" value="other">
+          <span class="mi" aria-hidden="true"><img data-img="OTHER" alt="">
+            <span class="badge mi-other"><svg viewBox="0 0 24 24"><path d="M12 3l2.1 5.4 5.4 2.1-5.4 2.1L12 18l-2.1-5.4-5.4-2.1 5.4-2.1z" class="fill"/></svg></span></span>
+          <span class="mt"><b>其它投稿</b><small>非 Master Duel</small></span></label>
+      </div>
+    </div>
+
+    <div id="idCard" class="card hidden">
+      <label class="field">Master Duel ID<span class="req">*</span></label>
+      <div class="toggle" data-for="id">
+        <button type="button" data-mode="text">手動輸入</button>
+        <button type="button" data-mode="shot">上傳截圖</button>
+      </div>
+      <div data-pane="shot" class="hidden">
+        <label class="drop"><input type="file" accept="image/*" id="idShot">
+          <span class="ph">點這裡選擇「玩家資料」頁面的截圖，會自動辨識 ID</span></label>
+      </div>
+      <input type="text" id="mdId" placeholder="例：243-093-353" inputmode="numeric" maxlength="20">
+      <div class="msg" id="idMsg"></div>
+    </div>
+
+    <div id="videos"></div>
+    <button type="button" class="btn ghost hidden" id="addVideo">＋ 再新增一筆影片</button>
+
+    <div id="noteCard" class="card hidden">
+      <label class="field" for="note">備註 <span class="hint">（選填，給台主的話）</span></label>
+      <textarea id="note" maxlength="2000"></textarea>
+    </div>
+
+    <div class="msg err" id="formMsg"></div>
+    <button type="button" class="btn primary hidden" id="submitBtn">送出投稿</button>
+  </div>
+
+  <div id="doneView" class="card done hidden">
+    <svg class="done-icon" viewBox="0 0 72 72" aria-hidden="true">
+      <defs><linearGradient id="okG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+      <circle cx="36" cy="36" r="30" fill="url(#okG)"/>
+      <path d="M24 37l8 8 16-17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M8 14l2 4.5 4.5 2-4.5 2L8 27l-2-4.5L1.5 20.5 6 18.5z" fill="#f59e0b"/>
+      <path d="M63 48l1.6 3.4 3.4 1.6-3.4 1.6L63 58l-1.6-3.4-3.4-1.6 3.4-1.6z" fill="#a855f7"/>
+    </svg>
+    <h1>投稿成功！</h1>
+    <p>你的投稿編號是</p>
+    <div class="big" id="doneId"></div>
+    <p id="doneCount" class="sub"></p>
+    <p class="sub">有疑問時，在最新影片下方留言並附上這個編號就可以了。謝謝你的投稿！</p>
+    <button type="button" class="btn ghost" id="again">再投一篇</button>
+  </div>
+</main>
+
+<!-- 圖片：由 build_index.py 產生，切成短行避免 Apps Script 編輯器卡住 -->
+<script>
+var IMAGES = {
+  "HERO": "img/hero.jpg",
+  "STEAM": "img/steam.jpg",
+  "MOBILE": "img/mobile.jpg",
+  "VIDEO": "img/video.jpg",
+  "OTHER": "img/other.jpg"
+};
+(function () {
+  document.querySelectorAll('[data-img]').forEach(function (el) {
+    var src = IMAGES[el.getAttribute('data-img')];
+    if (src) el.src = src;
+  });
+  document.querySelectorAll('[data-bg]').forEach(function (el) {
+    var src = IMAGES[el.getAttribute('data-bg')];
+    if (src) el.style.backgroundImage = 'url("' + src + '")';
+  });
+})();
+</script>
+
+<template id="videoTpl">
+  <div class="card video">
+    <div class="video-head"><h3 class="card-title"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.3-2.5z"/></svg><span class="vlabel">影片 </span><span class="n"></span></h3>
+      <button type="button" class="linkbtn remove">移除</button></div>
+
+    <div class="replay">
+      <label class="field">回放時間<span class="req">*</span></label>
+      <div class="toggle" data-for="time">
+        <button type="button" data-mode="text">選擇時間</button>
+        <button type="button" data-mode="shot">上傳截圖</button>
+      </div>
+      <div data-pane="shot" class="hidden">
+        <label class="drop"><input type="file" accept="image/*" class="timeShot">
+          <span class="ph">選擇「重溫」列表的截圖，會自動辨識時間</span></label>
+        <div class="chips"></div>
+      </div>
+      <div class="dt">
+        <input type="date" class="rDate" aria-label="回放日期">
+        <div class="tsel">
+          <select class="rH" aria-label="時"></select><span>:</span>
+          <select class="rM" aria-label="分"></select><span>:</span>
+          <select class="rS" aria-label="秒"></select>
+        </div>
+      </div>
+      <div class="hint tzHint"></div>
+      <div class="msg timeMsg"></div>
+    </div>
+
+    <div class="videoLink hidden">
+      <label class="field">影片連結<span class="req">*</span>
+        <span class="hint">（Google 雲端、YouTube 不公開影片等，請開放「知道連結的人可檢視」）</span></label>
+      <input type="url" class="videoUrl" placeholder="https://…" maxlength="500">
+    </div>
+
+    <div class="otherLink hidden">
+      <label class="field">相關連結 <span class="hint">（選填）</span></label>
+      <input type="url" class="otherUrl" placeholder="https://…" maxlength="500">
+    </div>
+
+    <label class="field">影片標題 <span class="hint">（選填，建議 70 字內，對戰資訊台主會補）</span>
+      <span class="counter">0 / 100</span></label>
+    <input type="text" class="title" maxlength="100" placeholder="例：我不炸怎麼知道他蓋 3 張打草？">
+
+    <label class="field">影片封面 <span class="hint">（選填，2MB 以內）</span></label>
+    <label class="drop"><input type="file" accept="image/*" class="cover">
+      <span class="ph">點這裡選擇封面圖片</span></label>
+    <div class="msg coverMsg"></div>
+
+    <label class="field">補充資料 <span class="hint">（選填，剪輯建議、對戰說明等）</span></label>
+    <textarea class="supplement" maxlength="2000"></textarea>
+  </div>
+</template>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- backend ----------
+  // GitHub Pages：用 fetch 呼叫 Apps Script 的 doPost（不帶 cookie，所以不受 Google 多帳號登入影響）
+  // Apps Script 內：用 google.script.run；本機打開檔案（file://）或網址加 ?mock：用假資料預覽
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxRKQg0Zzu6HNSQNCJJQ2k3tYBy5Ib47PfIRQ-tMu3O0T3Qxajd7GyUqfl6_mYR3BM/exec';
+  var isGas = typeof google !== 'undefined' && google.script && google.script.run;
+  var useMock = !isGas && (location.protocol === 'file:' || /[?&]mock\b/.test(location.search) || !/^https:/.test(API_URL));
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!isGas && !useMock) {
+      return fetch(API_URL, {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: fn, args: args })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('伺服器暫時無法連線（' + res.status + '），請稍後再試');
+        return res.json();
+      }, function () {
+        throw new Error('網路連線失敗，請確認網路後再試一次');
+      }).then(function (data) {
+        if (!data || !data.ok) throw new Error((data && data.error) || '伺服器回應錯誤');
+        return data.result;
+      });
+    }
+    return new Promise(function (resolve, reject) {
+      if (isGas) {
+        var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
+          reject(new Error(e && e.message ? e.message : String(e)));
+        });
+        r[fn].apply(r, args);
+      } else {
+        setTimeout(function () {
+          try { resolve(mock[fn].apply(null, args)); } catch (e) { reject(e); }
+        }, 700);
+      }
+    });
+  }
+  var mockSeq = 197;
+  var mock = {
+    uploadImage: function (dataUrl, name, kind) {
+      var r = { fileId: 'mock-' + Math.random().toString(36).slice(2) };
+      if (kind === 'idShot') r.ocr = { ids: ['407-704-134'], times: [] };
+      if (kind === 'timeShot') r.ocr = { ids: [], times: ['2026/11/14 23:41:08', '2026/11/14 22:10:55', '2026/11/13 01:02:03'] };
+      return r;
+    },
+    submit: function (p) {
+      console.log('submit payload', p);
+      mockSeq += 1;
+      return { submissionId: 'S' + ('000' + mockSeq).slice(-4), count: p.videos.length };
+    }
+  };
+  if (useMock) document.getElementById('previewBanner').classList.remove('hidden');
+
+  // ---------- helpers ----------
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function setMsg(el, kind, text) {
+    el.classList.remove('ok', 'warn', 'err');
+    if (text && kind) el.classList.add(kind);
+    el.textContent = text || '';
+  }
+
+  function toHalf(s) {
+    return String(s || '')
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[：﹕]/g, ':').replace(/[－—–ー]/g, '-').replace(/[／]/g, '/');
+  }
+
+  /** 把各種寫法整理成 YYYY/MM/DD HH:MM:SS；失敗回傳 null。 */
+  function normalizeTime(raw) {
+    var s = toHalf(raw).trim();
+    if (!s) return '';
+    var m = /^(\d{4})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})[\s\/\-T]*(\d{1,2})\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?$/.exec(s);
+    var y, mo, d, h, mi, se;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; h = +m[4]; mi = +m[5]; se = +(m[6] || 0); }
+    else {
+      m = /^(\d{4})(\d{2})(\d{2})\s*(\d{2}):?(\d{2}):?(\d{2})?$/.exec(s);
+      if (!m) return null;
+      y = +m[1]; mo = +m[2]; d = +m[3]; h = +m[4]; mi = +m[5]; se = +(m[6] || 0);
+    }
+    var dt = new Date(y, mo - 1, d, h, mi, se);
+    if (dt.getMonth() !== mo - 1 || dt.getDate() !== d || h > 23 || mi > 59 || se > 59) return null;
+    return y + '/' + pad(mo) + '/' + pad(d) + ' ' + pad(h) + ':' + pad(mi) + ':' + pad(se);
+  }
+
+  function todayIso() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /**
+   * 日期選擇器 + 時/分/秒下拉選單。
+   * get(): 'YYYY/MM/DD HH:MM:SS'；全空回傳 ''；只填一半回傳 null。秒沒選當作 00。
+   * set(text): 接受辨識結果等各種寫法。
+   */
+  function makePicker(root) {
+    var date = $('.rDate', root), h = $('.rH', root), mi = $('.rM', root), s = $('.rS', root);
+    date.max = todayIso();
+    [[h, 24, '時'], [mi, 60, '分'], [s, 60, '秒']].forEach(function (x) {
+      var sel = x[0];
+      sel.appendChild(new Option(x[2], ''));
+      for (var i = 0; i < x[1]; i++) sel.appendChild(new Option(pad(i), pad(i)));
+    });
+    var handlers = [];
+    [date, h, mi, s].forEach(function (el) {
+      el.addEventListener('change', function () { handlers.forEach(function (f) { f(); }); });
+    });
+    return {
+      get: function () {
+        if (!date.value && !h.value && !mi.value && !s.value) return '';
+        if (!date.value || !h.value || !mi.value) return null;
+        return date.value.replace(/-/g, '/') + ' ' + h.value + ':' + mi.value + ':' + (s.value || '00');
+      },
+      set: function (text) {
+        var v = normalizeTime(text);
+        if (!v) return false;
+        date.value = v.slice(0, 10).replace(/\//g, '-');
+        h.value = v.slice(11, 13); mi.value = v.slice(14, 16); s.value = v.slice(17, 19);
+        return true;
+      },
+      onChange: function (f) { handlers.push(f); }
+    };
+  }
+
+  function normalizeId(raw) {
+    var digits = toHalf(raw).replace(/\D/g, '');
+    if (!raw.trim()) return '';
+    if (digits.length !== 9) return null;
+    return digits.slice(0, 3) + '-' + digits.slice(3, 6) + '-' + digits.slice(6);
+  }
+
+  function readDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(new Error('讀取檔案失敗')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function setupToggle(root, onChange) {
+    var tg = $('.toggle', root);
+    $all('button', tg).forEach(function (b) {
+      b.addEventListener('click', function () { setMode(b.dataset.mode); });
+    });
+    function setMode(mode) {
+      $all('button', tg).forEach(function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
+      $('[data-pane="shot"]', root).classList.toggle('hidden', mode !== 'shot');
+      if (onChange) onChange(mode);
+    }
+    return setMode;
+  }
+
+  /** 選圖 → 預覽 → 上傳（+辨識）。回傳 Promise<{fileId, ocr}>。 */
+  function handleImage(input, kind, maxBytes, msgEl) {
+    var file = input.files[0];
+    if (!file) return Promise.resolve(null);
+    var drop = input.closest('.drop');
+    if (!/^image\//.test(file.type)) { setMsg(msgEl, 'err', '請選擇圖片檔'); input.value = ''; return Promise.resolve(null); }
+    if (file.size > maxBytes) {
+      setMsg(msgEl, 'err', '檔案太大（' + (file.size / 1024 / 1024).toFixed(1) + 'MB），上限 ' + (maxBytes / 1024 / 1024) + 'MB');
+      input.value = ''; return Promise.resolve(null);
+    }
+    return readDataUrl(file).then(function (dataUrl) {
+      var img = $('img', drop) || drop.insertBefore(document.createElement('img'), $('.ph', drop));
+      img.src = dataUrl;
+      $('.ph', drop).textContent = file.name + '　上傳中' + (kind === 'cover' ? '…' : '，正在辨識…');
+      return call('uploadImage', dataUrl, file.name, kind);
+    }).then(function (res) {
+      $('.ph', drop).textContent = file.name + '　✓ 已上傳（點這裡可以換一張）';
+      return res;
+    }).catch(function (e) {
+      $('.ph', drop).textContent = '上傳失敗，請再選一次';
+      setMsg(msgEl, 'err', e.message);
+      input.value = '';
+      return null;
+    });
+  }
+
+  // 投稿者裝置的時區（MD 顯示的回放時間就是這個時區），用來幫台主換算
+  var userTz = '';
+  try { userTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { userTz = ''; }
+
+  // ---------- state ----------
+  var state = { method: '', idShotId: '', uploads: 0 };
+
+  // ---------- MD ID ----------
+  var idCard = $('#idCard'), mdId = $('#mdId'), idMsg = $('#idMsg');
+  var setIdMode = setupToggle(idCard);
+  mdId.addEventListener('blur', function () {
+    var v = normalizeId(mdId.value);
+    if (v === null) setMsg(idMsg, 'err', 'ID 應該是 9 位數字，例：243-093-353');
+    else { mdId.value = v; setMsg(idMsg, '', ''); }
+  });
+  $('#idShot').addEventListener('change', function (ev) {
+    state.uploads++; updateSubmit();
+    handleImage(ev.target, 'idShot', 5 * 1024 * 1024, idMsg).then(function (res) {
+      state.uploads--; updateSubmit();
+      if (!res) return;
+      state.idShotId = res.fileId;
+      var ids = (res.ocr && res.ocr.ids) || [];
+      if (ids.length) {
+        mdId.value = ids[0];
+        setMsg(idMsg, 'ok', '已辨識出 ID：' + ids[0] + '，請確認是否正確（有錯可以直接修改）');
+      } else {
+        if (res.ocr) console.log('OCR', res.ocr.error || '', res.ocr.text || '');
+        setMsg(idMsg, 'warn', (res.ocr && res.ocr.error ? '截圖已上傳，但自動辨識暫時無法使用。' : '沒有辨識出 ID。') +
+          '可以手動輸入；不填也可以，台主會看截圖。');
+      }
+    });
+  });
+
+  // ---------- videos ----------
+  var videosEl = $('#videos'), tpl = $('#videoTpl');
+
+  function addVideo() {
+    var node = tpl.content.firstElementChild.cloneNode(true);
+    node._data = { timeShotId: '', coverId: '' };
+    var timeMsg = $('.timeMsg', node);
+    var picker = makePicker(node);
+    node._picker = picker;
+    $('.tzHint', node).textContent = '請照 MD 裡顯示的時間選擇，秒數不確定可以留空' +
+      (userTz ? '（會自動記錄你的時區：' + userTz + '）' : '');
+    var setTimeMode = setupToggle($('.replay', node));
+    node._setTimeMode = setTimeMode;
+    picker.onChange(function () { setMsg(timeMsg, '', ''); });
+
+    $('.timeShot', node).addEventListener('change', function (ev) {
+      state.uploads++; updateSubmit();
+      var chips = $('.chips', node);
+      chips.innerHTML = '';
+      handleImage(ev.target, 'timeShot', 5 * 1024 * 1024, timeMsg).then(function (res) {
+        state.uploads--; updateSubmit();
+        if (!res) return;
+        node._data.timeShotId = res.fileId;
+        var times = (res.ocr && res.ocr.times) || [];
+        if (times.length === 1) {
+          picker.set(times[0]);
+          setMsg(timeMsg, 'ok', '已辨識出時間：' + times[0] + '，請確認是否正確');
+        } else if (times.length > 1) {
+          setMsg(timeMsg, 'warn', '截圖裡有 ' + times.length + ' 個時間，請點選這支影片是哪一場：');
+          times.forEach(function (t) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'chip'; b.textContent = t;
+            b.addEventListener('click', function () {
+              $all('.chip', chips).forEach(function (c) { c.classList.toggle('on', c === b); });
+              picker.set(t);
+              setMsg(timeMsg, 'ok', '已選擇：' + t);
+            });
+            chips.appendChild(b);
+          });
+        } else {
+          if (res.ocr) console.log('OCR', res.ocr.error || '', res.ocr.text || '');
+          setMsg(timeMsg, 'warn', (res.ocr && res.ocr.error ? '截圖已上傳，但自動辨識暫時無法使用。' : '沒有辨識出時間。') +
+            '可以手動選擇；不填也可以，台主會看截圖。');
+        }
+      });
+    });
+
+    var title = $('.title', node), counter = $('.counter', node);
+    title.addEventListener('input', function () {
+      var n = title.value.length;
+      counter.textContent = n + ' / 100' + (n > 70 ? '（建議 70 字內）' : '');
+      counter.className = 'counter' + (n >= 100 ? ' err' : n > 70 ? ' warn' : '');
+    });
+
+    $('.cover', node).addEventListener('change', function (ev) {
+      state.uploads++; updateSubmit();
+      handleImage(ev.target, 'cover', 2 * 1024 * 1024, $('.coverMsg', node)).then(function (res) {
+        state.uploads--; updateSubmit();
+        if (res) { node._data.coverId = res.fileId; setMsg($('.coverMsg', node), '', ''); }
+      });
+    });
+
+    $('.remove', node).addEventListener('click', function () { node.remove(); renumber(); });
+    videosEl.appendChild(node);
+    applyMethod(node);
+    renumber();
+  }
+
+  function renumber() {
+    var cards = $all('.video', videosEl);
+    cards.forEach(function (c, i) {
+      $('.n', c).textContent = cards.length > 1 ? i + 1 : '';
+      $('.remove', c).classList.toggle('hidden', cards.length === 1);
+    });
+  }
+
+  function applyMethod(node) {
+    var m = state.method;
+    var replay = m === 'steam' || m === 'mobile';
+    $('.replay', node).classList.toggle('hidden', !replay);
+    $('.videoLink', node).classList.toggle('hidden', m !== 'video');
+    $('.otherLink', node).classList.toggle('hidden', m !== 'other');
+    $('.vlabel', node).textContent = m === 'other' ? '投稿內容 ' : '影片 ';
+    if (replay && node._setTimeMode) node._setTimeMode(m === 'mobile' ? 'shot' : 'text');
+  }
+
+  // ---------- method ----------
+  $all('input[name=method]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      state.method = r.value;
+      var replay = r.value === 'steam' || r.value === 'mobile';
+      idCard.classList.toggle('hidden', !replay);
+      if (replay) setIdMode(r.value === 'mobile' ? 'shot' : 'text');
+      if (!$all('.video', videosEl).length) addVideo();
+      $all('.video', videosEl).forEach(applyMethod);
+      ['#addVideo', '#noteCard', '#submitBtn'].forEach(function (s) { $(s).classList.remove('hidden'); });
+      setMsg($('#formMsg'), '', '');
+    });
+  });
+  $('#addVideo').addEventListener('click', addVideo);
+
+  // ---------- submit ----------
+  var submitBtn = $('#submitBtn'), formMsg = $('#formMsg');
+  function updateSubmit() {
+    submitBtn.disabled = state.uploads > 0;
+    submitBtn.textContent = state.uploads > 0 ? '等待檔案上傳中…' : '送出投稿';
+  }
+
+  function collect() {
+    var m = state.method, replay = m === 'steam' || m === 'mobile';
+    var submitter = $('#submitter').value.trim();
+    if (!submitter) throw new Error('請填寫投稿人名稱');
+    if (!m) throw new Error('請選擇投稿方式');
+    var id = '';
+    if (replay) {
+      id = normalizeId(mdId.value);
+      if (id === null) throw new Error('MD ID 格式不對，應該是 9 位數字，例：243-093-353');
+      if (!id && !state.idShotId) throw new Error('請填寫 MD ID 或上傳玩家資料截圖');
+    }
+    var videos = $all('.video', videosEl).map(function (node, i) {
+      var n = '第 ' + (i + 1) + ' 筆：';
+      var t = '';
+      if (replay) {
+        t = node._picker.get();
+        if (t === null) throw new Error(n + '回放時間請選好日期、時和分');
+        if (!t && !node._data.timeShotId) throw new Error(n + '請選擇回放時間或上傳截圖');
+      }
+      var url = m === 'video' ? $('.videoUrl', node).value.trim()
+        : m === 'other' ? $('.otherUrl', node).value.trim() : '';
+      if (m === 'video' && !/^https?:\/\//.test(url)) throw new Error(n + '請貼上影片連結（https:// 開頭）');
+      if (url && !/^https?:\/\//.test(url)) throw new Error(n + '連結需要以 https:// 開頭');
+      return {
+        replayTime: t, timeShotId: replay ? node._data.timeShotId : '',
+        title: $('.title', node).value.trim(), coverId: node._data.coverId,
+        videoUrl: url, supplement: $('.supplement', node).value.trim()
+      };
+    });
+    if (m === 'other' && !videos.some(function (v) { return v.title || v.videoUrl || v.supplement; })) {
+      throw new Error('請至少填寫標題、連結或補充資料其中一項');
+    }
+    return {
+      submitter: submitter, method: m, mdId: id || '', idShotId: replay ? state.idShotId : '',
+      note: $('#note').value.trim(), tz: userTz, videos: videos
+    };
+  }
+
+  submitBtn.addEventListener('click', function () {
+    var payload;
+    try { payload = collect(); } catch (e) { setMsg(formMsg, 'err', e.message); return; }
+    setMsg(formMsg, '', '');
+    submitBtn.disabled = true; submitBtn.textContent = '送出中…';
+    call('submit', payload).then(function (res) {
+      $('#doneId').textContent = res.submissionId;
+      $('#doneCount').textContent = '共 ' + res.count + ' 筆' + (state.method === 'other' ? '投稿' : '影片');
+      $('#formView').classList.add('hidden');
+      $('#doneView').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }).catch(function (e) {
+      setMsg(formMsg, 'err', '送出失敗：' + e.message);
+      updateSubmit();
+    });
+  });
+
+  $('#again').addEventListener('click', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>
